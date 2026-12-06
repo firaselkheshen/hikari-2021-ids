@@ -17,6 +17,7 @@ python src/baseline.py             # Module 2, Firas: majority and logistic base
 python src/imbalance.py            # Module 3, Tristan: imbalance handling on the baseline
 python src/models.py               # Module 3, Tristan: tuned random forest, MLP and soft voting
 python src/generalization.py       # Module 2, Firas: leave-one-attack-type-out test
+python src/sensitivity.py          # Module 1, Maxence: sensitivity to the cleaning choices
 ```
 
 Figures go to `report/figures/` and result tables to `report/results/`. All results are on the validation set. The test set is kept for the final comparison.
@@ -52,6 +53,14 @@ The random forest beats the logistic baseline on every metric. PR-AUC goes from 
 ### Attack types never seen in training
 
 We trained each model three times, each time without one attack category, and checked how much of that category it still flags on validation. The forest catches none of Bruteforce, none of Bruteforce-XML and 6.2% of Probing when that type is left out, while it keeps detecting the other attack types. The logistic baseline does no better. A supervised model here only recognises the attack types it was trained on, so a new kind of attack would mostly go unnoticed.
+
+### Sensitivity to the cleaning choices
+
+We retrained the random forest on four versions of the data, with the same split and the same 1% FPR threshold rule. With the Week 2 cleaning, PR-AUC is 0.831. Keeping the 34,995 twin rows as normal drops it to 0.325, and recall falls from 55.8% to 0.8%. The normal copies have exactly the same features as the attacks, so they get the same high scores, and the threshold that keeps false alerts under 1% ends up above almost every attack. Keeping the XMRIGCC CryptoMiner flows (0.824) or removing the Background flows (0.828) barely changes the result, so removing the twins is the only cleaning step our results depend on.
+
+### Plan for Week 4
+
+The random forest is our final model. In Week 4 we run it once on the test set, which no script has touched so far, and write the report.
 
 ## Layout
 
