@@ -1,4 +1,3 @@
-"""Module 1, owner Maxence Pinard: audit and clean the raw HIKARI-2021 file."""
 from pathlib import Path
 
 import matplotlib.pyplot as plt
