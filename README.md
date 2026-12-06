@@ -15,6 +15,8 @@ pip install -r requirements.txt
 python src/prepare_data.py         # Module 1, Maxence: audit, cleaning, EDA figures
 python src/baseline.py             # Module 2, Firas: majority and logistic baselines
 python src/imbalance.py            # Module 3, Tristan: imbalance handling on the baseline
+python src/models.py               # Module 3, Tristan: tuned random forest, MLP and soft voting
+python src/generalization.py       # Module 2, Firas: leave-one-attack-type-out test
 ```
 
 Figures go to `report/figures/` and result tables to `report/results/`. All results are on the validation set. The test set is kept for the final comparison.
@@ -28,13 +30,36 @@ Figures go to `report/figures/` and result tables to `report/results/`. All resu
 - Split: 70% train, 15% validation, 15% test, stratified on `traffic_category`, seed 42.
 - Main metric: PR-AUC on the attack class. The alert threshold is set on validation so that at most 1% of normal flows raise an alert.
 
+
+## Week 3 results
+
+### Limits of the Week 2 baseline
+
+The logistic regression draws a single linear boundary through 79 skewed and strongly correlated features. At 1% FPR it catches only 31.6% of attacks and 12.8% of Probing flows, so Week 3 moves to non-linear models.
+
+### Models
+
+We tuned a random forest (100 trees) with a grid over `max_depth` (10, 20, none) and `min_samples_leaf` (1, 5), using 3-fold stratified cross-validation on the training set and PR-AUC as the score. Depth 20 with leaf size 1 scored best (CV PR-AUC 0.825). Trees with no depth limit reach 1.000 on the training folds but only 0.813 in cross-validation, which is clear overfitting, so we kept the depth limit. On validation the forest reaches PR-AUC 0.831.
+
+For the model outside the course we chose a multilayer perceptron with two hidden layers (64 and 32 units), trained by backpropagation (Rumelhart, Hinton and Williams, 1986, Nature 323). The inputs go through log(1 + x) and standardization first, because the raw features are heavily skewed, and early stopping holds out part of the training data to stop before overfitting. It reaches PR-AUC 0.795, below the forest.
+
+The soft-voting ensemble averages the probabilities of the logistic regression, the forest and the MLP. It scores 0.824, slightly below the forest alone, and takes 69 seconds to train against 6.5 for the forest, so the random forest is our best model.
+
+### Comparison with the baseline
+
+The random forest beats the logistic baseline on every metric. PR-AUC goes from 0.638 (95% CI 0.623 to 0.651) to 0.831 (0.823 to 0.837), and the intervals do not overlap. At 1% FPR the forest catches 55.8% of attacks against 31.6% for the baseline, and 35.2% of Probing flows against 12.8%. Probing is still the weak spot, and the 0.90 recall target from our Week 1 spec is not reached.
+
+### Attack types never seen in training
+
+We trained each model three times, each time without one attack category, and checked how much of that category it still flags on validation. The forest catches none of Bruteforce, none of Bruteforce-XML and 6.2% of Probing when that type is left out, while it keeps detecting the other attack types. The logistic baseline does no better. A supervised model here only recognises the attack types it was trained on, so a new kind of attack would mostly go unnoticed.
+
 ## Layout
 
 ```
 requirements.txt    pinned versions
 src/                one script per module
 report/             report PDF, figures, result tables
-ai_governance/      supporting evidence for the AI logs
+ai_governance/      
 CONTRIBUTIONS.md    module ownership
 PROMPT_LOG.md       important AI prompts
 AI_AUDIT.md         AI errors we caught and fixed
