@@ -1,4 +1,3 @@
-"""Module 3, owner Tristan Perrot: how the logistic baseline reacts to three ways of handling class imbalance."""
 from baseline import logistic
 from evaluation import SEED, evaluate, load_splits
 
