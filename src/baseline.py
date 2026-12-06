@@ -1,4 +1,3 @@
-"""Module 2, owner Firas El Kheshen: majority-class and logistic regression baselines (Week 1 spec, section 7)."""
 import pandas as pd
 from sklearn.dummy import DummyClassifier
 from sklearn.linear_model import LogisticRegression

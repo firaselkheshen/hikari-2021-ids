@@ -1,4 +1,3 @@
-"""Module 2, owner Firas El Kheshen: data split, alert threshold and metrics shared by every model."""
 from pathlib import Path
 from time import perf_counter
 
@@ -17,8 +16,9 @@ SEED = 42
 MAX_FPR = 0.01
 
 
-def load_splits():
-    df = pd.read_parquet(CLEAN)
+def load_splits(df=None):
+    if df is None:
+        df = pd.read_parquet(CLEAN)
     X = df.drop(columns=["Label", "traffic_category"])
     y, category = df["Label"], df["traffic_category"]
     X_train, X_rest, y_train, y_rest, c_train, c_rest = train_test_split(
@@ -56,7 +56,6 @@ def bootstrap_ci(y, scores, threshold, n=200):
 
 
 def evaluate(models, splits, name):
-    """models maps a name to (model, X_train, y_train). Results are on the validation set only."""
     X_val, y_val, c_val = splits["val"]
     y_val, c_val = y_val.to_numpy(), c_val.to_numpy()
     rows = []
