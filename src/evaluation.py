@@ -30,9 +30,9 @@ def load_splits(df=None):
     return {"train": (X_train, y_train, c_train), "val": (X_val, y_val, c_val), "test": (X_test, y_test, c_test)}
 
 
-def threshold_at_fpr(y, scores):
+def threshold_at_fpr(y, scores, max_fpr=MAX_FPR):
     normal = np.sort(scores[y == 0])
-    k = int(MAX_FPR * len(normal))
+    k = int(max_fpr * len(normal))
     return normal[-k - 1]
 
 
