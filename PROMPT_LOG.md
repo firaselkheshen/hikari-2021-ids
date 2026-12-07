@@ -55,3 +55,66 @@ Six entries, two per member, in the order they were sent (28 November to 3 Decem
 - Follow-up prompt: "Check the conflicting-label vectors against the identifier columns. If the normal and attack rows are the same connection, change prepare_data.py to drop the normal copy, rerun the baselines and add bootstrap confidence intervals and per-category recall to evaluation.py."
 - Constraints given: keep the module owners and file names, results on validation only, numbers reported exactly as the scripts print them.
 - Output used: `find_twins` in `src/prepare_data.py`, `bootstrap_ci` and per-category recall in `src/evaluation.py`, and the new `results/validation_baselines.csv` (PR-AUC 0.637, 31.4% recall at 1% FPR). The error it revealed is A1 in `AI_AUDIT.md`.
+
+## P7. Week 3 plan and who does what (Firas El Kheshen)
+
+- Date and tool: 4 December 2026, Claude.
+- Purpose: turn the Week 3 brief into one task per member that builds on the Week 2 code.
+- Exact prompt (first message): "ok week 2 is submitted, for week 3 the brief says at least one tuned model that beats our baseline, one model that wasn't covered in class (with a reference), and some analysis of whether our results actually hold up. we're 3 so we each need our own part. can you suggest a split that reuses evaluation.py so we don't each end up with our own metrics code? also the test set should stay untouched until week 4"
+- Follow-up prompt: "Tristan takes the models. for me and Maxence, what kind of test would actually say something about our data instead of more tuning? we already saw in week 2 that the twin rows changed everything"
+- Constraints given: same split, seed and 1% FPR threshold as Week 2, validation set only, one script per member under `src/`.
+- Output used: the split we kept, with `src/models.py` for Tristan, a test on attack types left out of training in `src/generalization.py` for Firas, and a rerun of the best model on other cleaning choices in `src/sensitivity.py` for Maxence. We dropped its suggestion of a separate threshold per attack category.
+
+## P8. Tuning the random forest (Tristan Perrot)
+
+- Date and tool: 4 December 2026, Codex (ChatGPT).
+- Purpose: tune a random forest on the training set without touching validation.
+- Exact prompt (first message): "write me a tune_forest function for src/models.py. random forest with 100 trees, gridsearch over max_depth and min_samples_leaf, scoring average_precision since PR-AUC is our main metric. 3 fold stratified cv on train only. save the cv table in report/results and the best params somewhere so the other scripts can reuse them without rerunning the search (it's slow on my laptop)"
+- Follow-up prompt: "best is max_depth 20 but None is really close. could the unlimited depth one be overfitting? how do I show that from the grid search for the report"
+- Constraints given: `n_jobs=-1`, `random_state=42`, a grid small enough to run in a few minutes, validation never used in the search.
+- Output used: `tune_forest` with `return_train_score=True`, `report/results/grid_forest.csv` and `forest_params.json` (depth 20, leaf size 1, CV PR-AUC 0.825). The table shows 1.000 on the training folds against 0.813 in cross-validation for unlimited depth. We wrote the overfitting paragraph in the README ourselves from that table.
+
+## P9. MLP as the model outside the course (Tristan Perrot)
+
+- Date and tool: 6 December 2026, Codex (ChatGPT).
+- Purpose: add a model not covered in class and preprocess its inputs properly.
+- Exact prompt (first message): "we need one model that wasn't covered in class, I'm thinking the sklearn MLP. our 79 features are super skewed (huge values, long tails) so what preprocessing should go before it? give me a pipeline I can drop into build_models next to the forest"
+- Follow-up prompt: "it takes forever to train and I get a ConvergenceWarning. should I use early stopping? also I need a proper reference for backprop for the report, the original paper not a blog post"
+- Constraints given: scikit-learn only (no PyTorch), seed 42, evaluated with the same `evaluate()` as the other models.
+- Output used: the `mlp` pipeline in `build_models` (log(1 + x), standardization, hidden layers of 64 and 32, early stopping) and the Rumelhart, Hinton and Williams (1986) reference, which we checked ourselves before citing. PR-AUC 0.795 on validation.
+
+## P10. Leave-one-attack-type-out test (Firas El Kheshen)
+
+- Date and tool: 6 December 2026, Claude.
+- Purpose: check whether the models catch an attack type they never saw in training.
+- Exact prompt (first message): "i want to see if our model can catch an attack type it has never seen. the idea: train without buteforce, then without Bruteforce-XML, then without probing, and check how much of the missing type still gets flagged on validation. can you write src/generalization.py using build_models and best_model_name from models.py? run the logistic regression also so we can compare"
+- Follow-up prompt: "the forest gets 0 on bruteforce and bruteforce-XML when they're left out. that seems too bad to be true, is there a bug? like is the threshold computed on the right scores"
+- Constraints given: threshold recomputed on validation for each run with the 1% FPR rule, the left-out type kept in validation, recall on the other attack types printed as well.
+- Output used: `src/generalization.py` and `report/results/leave_one_attack_out.csv`. The check found no bug: in the same runs the forest still catches 47% to 99.9% of the other attack types at 1% FPR, so the zeros are real. This became the "Attack types never seen in training" section of the README.
+
+## P11. Sensitivity to the cleaning choices (Maxence Pinard)
+
+- Date and tool: 6 December 2026, Codex (ChatGPT).
+- Purpose: measure how much the best model depends on the Week 2 cleaning.
+- Exact prompt (first message): "for week 3 I'm checking how much our results depend on the week 2 cleaning. I want to retrain the best model on 4 versions of the data: our normal cleaning, twins kept as normal, miner class kept, and Background removed. same split and same threshold rule. can you write src/sensitivity.py reusing find_twins from prepare_data.py?"
+- Follow-up prompt: "load_splits only reads the parquet so I can't give it my variants. what's the smallest change that doesn't break baseline.py and imbalance.py"
+- Constraints given: the clean parquet file and the output of `prepare_data.py` stay unchanged, same seed and stratified 70/15/15 split.
+- Output used: `src/sensitivity.py`, the optional `df` argument of `load_splits` in `src/evaluation.py`, and `report/results/sensitivity.csv`.
+
+## P12. Explaining the sensitivity results (Maxence Pinard)
+
+- Date and tool: 7 December 2026, Claude.
+- Purpose: understand the collapse when the twins are kept and write it up for the README.
+- Exact prompt (first message): "got the results. keeping the twins as normal takes PR-AUC from 0.831 to 0.325 and recall from 55.8% to 0.8%, the other two variants barely move. I get that it's bad but I can't explain the 0.8% properly. why does recall drop that much at 1% FPR?"
+- Follow-up prompt: "ok that makes sense. help me turn it into a short paragraph for the readme, keep the numbers exactly as in sensitivity.csv and don't make it longer than the other week 3 sections"
+- Constraints given: numbers from `sensitivity.csv` only, plain English, no claim the runs do not show.
+- Output used: the "Sensitivity to the cleaning choices" section of the README. We removed its last sentence, which said the labels of the whole dataset should be re-checked, because nothing in our runs supports it.
+
+## P13. Comparing the best model with the baseline (Firas El Kheshen)
+
+- Date and tool: 7 December 2026, Claude.
+- Purpose: write the comparison with the Week 2 baseline for the README and check each claim against the result tables.
+- Exact prompt (first message): "all 3 PRs are merged. can you read validation_baselines.csv and validation_models.csv and help me write the part of the readme that compares the forest with the logistic baseline? I want to say the forest is clearly better but only if the confidence intervals back it up. also a short bit before it on why the linear model was limited"
+- Follow-up prompt: "you wrote the forest beats the baseline 'on every attack type' but Bruteforce-XML is 1.000 vs 0.981, that's basically the same. also why is the logistic 0.638 here and 0.637 in week 2? did something change"
+- Constraints given: numbers copied from the CSV files with their confidence intervals, nothing about the test set before Week 4.
+- Output used: the "Limits of the Week 2 baseline", "Comparison with the baseline" and "Plan for Week 4" sections of the README. We changed "every attack type" to "every metric". It could not explain the 0.001 gap between the two logistic runs, which are separate fits in `baseline.py` and `models.py`, so the README uses the Week 3 run for the comparison.
