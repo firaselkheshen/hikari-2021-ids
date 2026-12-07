@@ -18,9 +18,13 @@ Target: at least 4 real errors in AI output, at least one entry per member, each
 - Fix: `make_variant` now removes duplicates on `features + ["Label"]`, so only rows that repeat both the features and the label are dropped and each normal twin stays next to its attack row. The `val_flows` and `val_attacks` columns were kept in the output as a check.
 - Evidence: in `report/results/sensitivity.csv` the twins variant has 5,162 validation attacks, the same as `week2_clean`, and 58,739 validation flows against 53,602. With the twins really kept, PR-AUC drops from 0.831 to 0.325 and recall at 1% FPR from 55.8% to 0.8%
 
-## A3. (Tristan Perrot)
+## A3. Backpropagation reference with the wrong title (Tristan Perrot)
 
-To fill with an error you actually caught and verified.
+- AI output: when Tristan asked for the original backpropagation paper for the MLP (P9 in `PROMPT_LOG.md`), Codex gave "Rumelhart, D. E., Hinton, G. E. and Williams, R. J. (1986). Learning internal representations by error propagation. Nature, 323, 533-536."
+- Why it was wrong: the reference mixes two different 1986 publications by the same authors. "Learning internal representations by error propagation" is the chapter in Rumelhart and McClelland (eds.), Parallel Distributed Processing, Vol. 1, MIT Press, pages 318 to 362. The Nature paper on pages 533 to 536 of volume 323 is "Learning representations by back-propagating errors". The AI joined the title of one to the journal and pages of the other, so the reference pointed to a paper that does not exist.
+- How it was found: before putting the reference in the README, Tristan looked up the DOI on the Nature website. The page for volume 323, page 533 shows a different title.
+- Fix: we cite the Nature paper with its real title: Rumelhart, D. E., Hinton, G. E. and Williams, R. J. (1986). Learning representations by back-propagating errors. Nature, 323, 533-536. doi:10.1038/323533a0. The README keeps the short form "Rumelhart, Hinton and Williams, 1986, Nature 323", and the full reference goes in the report bibliography.
+- Evidence: doi:10.1038/323533a0 resolves to "Learning representations by back-propagating errors", and the PDP chapter is listed separately under the MIT Press book. Since then we check every reference the AI gives us against its DOI or publisher page before we cite it.
 
 ## Earlier errors already recorded in the old repository (author still to confirm)
 
