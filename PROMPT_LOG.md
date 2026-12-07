@@ -118,3 +118,57 @@ Six entries, two per member, in the order they were sent (28 November to 3 Decem
 - Follow-up prompt: "you wrote the forest beats the baseline 'on every attack type' but Bruteforce-XML is 1.000 vs 0.981, that's basically the same. also why is the logistic 0.638 here and 0.637 in week 2? did something change"
 - Constraints given: numbers copied from the CSV files with their confidence intervals, nothing about the test set before Week 4.
 - Output used: the "Limits of the Week 2 baseline", "Comparison with the baseline" and "Plan for Week 4" sections of the README. We changed "every attack type" to "every metric". It could not explain the 0.001 gap between the two logistic runs, which are separate fits in `baseline.py` and `models.py`, so the README uses the Week 3 run for the comparison.
+
+## P14. Final evaluation on the test set (Firas El Kheshen)
+
+- Date and tool: 7 December 2026, Claude.
+- Purpose: run the best model once on the test set without leaking anything from it into the choices.
+- Exact prompt (first message): "for week 4, we should use the test set. I need src/final_test.py that trains the majority baseline, the logistic and our best model, takes the threshold from the validation set with the 1% FPR rule, and only then scores the test set. same metrics and bootstrap CIs as evaluate(), per category recall, and a confusion matrix figure. it has to run once, no tuning after"
+- Follow-up prompt: "should we refit on train + val before testing? more data sounds better?"
+- Constraints given: no parameter, threshold or model choice taken from the test set, same split and seed 42, result written once to `report/results/test_final.csv`.
+- Output used: `src/final_test.py`, `test_final.csv` and `report/figures/confusion_test.png`. We kept training on the training set only, so the validation threshold stays honest. On test the forest gets PR-AUC 0.827 (95% CI 0.817 to 0.835) against 0.635 for the logistic baseline.
+
+## P15. Which features the forest uses (Tristan Perrot)
+
+- Date and tool: 7 December 2026, Codex (ChatGPT).
+- Purpose: see which features drive the random forest and how many we really need.
+- Exact prompt (first message): "for week 4 i want to look at which features the forest actually uses. write src/features.py: get feature_importances_ from the tuned forest, save them all to a csv, bar plot of the top 15, then retrain the forest on only the top 5, 10, 20, 40 and all 79 and give pr-auc and recall at 1% fpr on validation for each"
+- Follow-up prompt: "wait the ranking comes from a forest trained on train and then I score the subsets on validation. is that leakage or is it fine? I don't want to pick the features with validation and then report validation"
+- Constraints given: validation only (the test set belongs to `final_test.py`), same hyperparameters from `forest_params.json`, seed 42.
+- Output used: `src/features.py`, `report/results/feature_importance.csv` and `feature_subsets.csv`. The ranking only uses the training set, so the subset scores on validation are fair.
+
+## P16. Test FPR above 1% and other alert budgets (Firas El Kheshen)
+
+- Date and tool: 7 December 2026, Claude.
+- Purpose: understand why the false alarm rate on test is above the target and show the trade-off at other budgets.
+- Exact prompt (first message): "ran final_test.py. forest on test: FPR 1.06% and logistic 1.09%, but we set the threshold for 1%. is that a bug in threshold_at_fpr or is it expected because the threshold comes from validation?"
+- Follow-up prompt: "ok makes sense. 1% is our choice though, a SOC might accept more or less. can you add a table with the recall on test at 0.1, 0.5, 1, 2 and 5% FPR? and I don't want to break the other scripts that call threshold_at_fpr"
+- Constraints given: thresholds from validation only, `threshold_at_fpr` keeps working without the new argument, numbers reported exactly as printed.
+- Output used: the optional `max_fpr` argument of `threshold_at_fpr` in `src/evaluation.py` and `report/results/test_operating_points.csv`. The small overshoot is expected since the threshold is not tuned on the test flows. At 5% FPR the forest catches 77.5% of attacks and 67.1% of Probing, against 55.6% and 35.1% at 1%.
+
+## P17. Error analysis script (Maxence Pinard)
+
+- Date and tool: 7 December 2026, Codex (ChatGPT).
+- Purpose: find out what kind of flows the forest gets wrong.
+- Exact prompt (first message): "i'm doing the error analysis. on validation, at the 1% fpr threshold, can you split every flow into normal / false alarm / caught attack / missed attack, count them per traffic_category, and compare flow_duration, fwd_pkts_tot and bwd_pkts_tot between the 4 groups? src/errors.py with build_models, validation only since firas does the test set"
+- Follow-up prompt: "the boxplots are useless, flow_duration goes from almost 0 to thousands so everything is squashed. also can you plot the score distribution for each category with the threshold as a line? I want to see where probing ends up"
+- Constraints given: validation set only, same threshold rule, figures in `report/figures/`.
+- Output used: `src/errors.py`, `report/results/errors_by_category.csv` and `errors_feature_medians.csv`, with the boxplots on log(1 + x) and a log-scale score histogram.
+
+## P18. Reading the feature results (Tristan Perrot)
+
+- Date and tool: 7 December 2026, Claude.
+- Purpose: interpret the importances and the top-k results without overclaiming.
+- Exact prompt (first message): "top feature is flow_RST_flag_count with 0.068 and with only 10 features the forest gets 0.825 pr-auc vs 0.831 with all 79. can I write that the other 69 features are basically useless? also is the gini importance even reliable when so many of our features are correlated"
+- Follow-up prompt: "so should we switch the final model to the 10 feature version? it's simpler"
+- Constraints given: claims limited to what `feature_importance.csv` and `feature_subsets.csv` show.
+- Output used: the feature paragraph of the report draft. We wrote that the top 10 features keep almost all of the PR-AUC, and did not call the rest useless, since Gini importance splits the credit between correlated features. We kept the 79-feature forest as the final model because it was chosen before the test run, and changing it now would mean choosing after seeing more results.
+
+## P19. Explaining the missed attacks (Maxence Pinard)
+
+- Date and tool: 7 December 2026, Claude.
+- Purpose: turn the error counts into a short, accurate paragraph for the report.
+- Exact prompt (first message): "results: the forest misses 2,275 of the 3,508 probing flows but only 7 bruteforce and 0 bruteforce-xml. median duration of missed attacks is 0.26s, false alarms 0.26s too, caught attacks 3.5s. and 482 of the 484 false alarms are Benign. what does this tell us? I need 3 or 4 sentences, no overclaiming"
+- Follow-up prompt: "you called the missed probes 'stealth scans' but we never checked what kind of scan they are, take that out. and send it in a form I can give firas for the readme"
+- Constraints given: only numbers from `errors_by_category.csv` and `errors_feature_medians.csv`, no guess about the attacker's tools.
+- Output used: the error analysis paragraph we gave Firas for the README update (`1bda230`): the missed attacks are mostly short Probing flows that look like the Benign flows raising false alarms, so a higher recall on Probing would cost more false alarms. We removed the "stealth scans" wording.
